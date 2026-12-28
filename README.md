@@ -45,7 +45,7 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 | EQN | MODE three times, then `1`. Choose `2`/`3` unknowns, or Replay Right to Degree and choose `2`/`3` for a polynomial. Enter each coefficient followed by `=`; further `=` presses cycle the solutions. |
 | CMPLX | MODE, then `2`. ENG enters `i`; SHIFT → `=` alternates real/imaginary components, or radius/angle when polar display is selected. |
 
-In 100MS view, `SHIFT → .` generates a Ran# value in increments of 0.001 from 0 to 0.999. Press `=` again for a fresh draw or another iteration of an Ans formula. Workspace retains full precision for `random()`. After a result, `SHIFT → 0` rounds Ans immediately. In an expression it opens `rnd(`.
+In 100MS view, `SHIFT → .` generates a Ran# value in increments of 0.001 from 0 to 0.999. Press `=` again for a fresh draw or another iteration of an Ans formula. Workspace retains full precision for `random()`. After a result, `SHIFT → 0` rounds Ans immediately. An operator continues with that rounded answer. Entering an operand instead still opens `rnd(` for an explicit argument, including `Ans`.
 
 Use `π → SHIFT → Ans → 2 → =` in DEG to convert π radians to 180°. DMS arithmetic shows sexagesimal results. The DMS key toggles decimal display. Fractions longer than ten positions initially display as decimals. You can still request the full fraction. DEL removes a keypad function in one step. After an input error, use either horizontal arrow to edit at the error. An invalid argument count gives **Arg ERROR** and exceeding 5,000 observations gives **Data Full**.
 
