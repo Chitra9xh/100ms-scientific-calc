@@ -42,6 +42,8 @@ export async function checkKeypad(page) {
     press('left');
     answers.position = get('hw-expression').selectionStart;
     answers.fixed = press('del equals');
+    press('ac 1 fraction 2 add mul 3 equals right');
+    answers.afterFraction = get('hw-expression').selectionStart;
     answers.args = press('ac sin 2 comma 3 rparen equals');
     answers.full = press('ac mode mode 1 shift mode 1 equals 1 shift comma 5000 mplus 2 mplus');
     answers.kept = press('ac shift 1 3 equals');
@@ -56,7 +58,7 @@ export async function checkKeypad(page) {
     statements:['5','20','15'], legacy:['2','3'], dms:'1°24′50″', decimal:'1.413888889',
     fraction:'0.9999999838', exact:'123456789/123456791', rounded:'9.999',
     iteration:['1.5','1.416666667','1.414215686'], first:'123', second:'456',
-    deleted:'', syntax:'Syntax ERROR', position:2, fixed:'6', args:'Arg ERROR',
+    deleted:'', syntax:'Syntax ERROR', position:2, fixed:'6', afterFraction:4, args:'Arg ERROR',
     full:'Data Full', kept:'5000', old:'50', live:'35',
   });
 }

@@ -186,7 +186,7 @@ npm test
 npm run build
 ```
 
-The current suite has **47 numerical/parser groups, one offline-build regression, and 20 browser check groups**, plus built/live hosting checks covering app installability metadata, offline launch/reload, saved memory, and safe service-worker updates. Browser checks use the pinned Playwright test dependency:
+The current suite has **47 numerical/parser groups, one offline-build regression, and 21 browser check groups**, plus built/live hosting checks covering app installability metadata, offline launch/reload, saved memory, and safe service-worker updates. Browser checks use the pinned Playwright test dependency:
 
 ```sh
 npm ci

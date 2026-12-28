@@ -4,11 +4,25 @@ import { evaluateFormula, expressionVariables, solveExpression, parseDataRecords
 // A keypad function and its opening parenthesis occupy one editable step.
 export function deleteStep(text, cursor) {
   const at = Math.max(0, Math.min(text.length - 1, cursor));
-  for (const match of text.matchAll(/(?:random|ran3|rand)\(\)|\s+n[PC]r\s+|\s+(?:and|or|xor|xnor)\s+|(?:Not|Neg) |(?:[a-zA-Z]+|10\^)\(|Ans|pi|⁻¹|ⁿ√|\*10\^/g)) {
+  for (const match of text.matchAll(/(?:random|ran3|rand)\(\)|\s+n[PC]r\s+|\s+(?:and|or|xor|xnor)\s+|(?:Not|Neg) |(?:[a-z]+|Pol|Rec|[PQR]|10\^)\(|Ans|pi|⁻¹|ⁿ√|\*10\^/g)) {
     const end = match.index + match[0].length;
     if (at >= match.index && at < end) return [text.slice(0,match.index) + text.slice(end), match.index];
   }
   return [text.slice(0,at) + text.slice(at+1), at];
+}
+
+// The parser sees frac(a,b) or (a+b/c), while the LCD shows a⌟b or a⌟b⌟c.
+function inputPosition(text, offset) {
+  let added = 0;
+  for (const match of text.matchAll(/\d+⌟\d+(?:⌟\d+)?/g)) {
+    const start = match.index + added;
+    if (offset < start) break;
+    const prefix = match[0].split('⌟').length === 3 ? 1 : 5;
+    const end = start + prefix + match[0].length;
+    if (offset <= end) return match.index + Math.max(0, Math.min(match[0].length - 1, offset - start - prefix));
+    added += prefix + 1;
+  }
+  return Math.min(text.length, offset - added);
 }
 
 // A second set of controls for the same calculator, not a second arithmetic engine.
@@ -151,7 +165,7 @@ export function initHardware(api) {
 
   function fail(cause) {
     const reason = cause.message || String(cause);
-    errorPosition = Math.min(entry.length, cause.position ?? entry.length);
+    errorPosition = cause.position == null ? entry.length : inputPosition(entry, cause.position);
     error = cause.code === 'DATA_FULL' ? 'Data Full' : cause.code === 'ARG' ? 'Arg ERROR' : /solve|converg|root near/i.test(reason) ? "Can't Solve" : /limit|steps|too many|nested|depth/i.test(reason) ? 'Stack ERROR' : /syntax|unexpected|expression|parenthes|unknown|empty|enter|invalid|operand/i.test(reason) ? 'Syntax ERROR' : 'Math ERROR';
     menu = null; notify(error + '. ' + reason); render();
   }

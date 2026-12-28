@@ -29,6 +29,7 @@ test('DEL removes a function or multi-character key as a single step', () => {
     assert.deepEqual(deleteStep('2+' + key,2 + key.length), ['2+',2], key);
   }
   assert.deepEqual(deleteStep('2+sin(30)',4),['2+30)',2]);
+  assert.deepEqual(deleteStep('A(',2),['A',1]);
   assert.deepEqual(deleteStep('123',1),['13',1]);
   assert.deepEqual(deleteStep('',0),['',0]);
 });
