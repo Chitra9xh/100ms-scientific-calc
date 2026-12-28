@@ -34,7 +34,7 @@ export function initHardware(api) {
   const basic = { lparen:'(', rparen:')', comma:',', decimal:'.', mul:'*', div:'/', add:'+', sub:'-', negative:'-', square:'²', cube:'³', reciprocal:'⁻¹', power:'^', sqrt:'sqrt(', log:'log(', ln:'ln(', integral:'integral(', ans:'Ans', exp:'*10^' };
   let active = false, off = false, shift = false, alpha = false, hyperbolic = false, insertMode = false;
   let entry = '', cursor = 0, evaluated = false, menu = null, prompt = null, error = '', label = '';
-  let errorPosition = 0;
+  let errorPosition = 0, roundedAnswer = false;
   let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null, baseSource = '', complexOverride = null, percentageBase = null;
   const context = () => ({ ...api.options('',true,true), decimalComma:false, complex:mode === 'CMPLX' });
   const baseExpression = source => source.replace(/\bAns\b/g,()=>{
@@ -176,7 +176,7 @@ export function initHardware(api) {
     control.dispatchEvent(new Event('change',{bubbles:true})); api.syncSettings();
   }
   function publish(value,text='') { api.publish(value); label = text; evaluated = true; component = false; }
-  function resetEntry() { entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = percentageBase = null; baseSource=''; complexOverride=null; api.clearExpression(); }
+  function resetEntry() { roundedAnswer = false; entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = percentageBase = null; baseSource=''; complexOverride=null; api.clearExpression(); }
   function write(text) {
     percentageBase = null;
     if (prompt) {
@@ -184,7 +184,14 @@ export function initHardware(api) {
       if (prompt.input.length + text.length > 79) throw new Error('79 steps maximum.');
       prompt.input += text; return;
     }
-    if (evaluated) { entry = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*(?:n[PC]r|and|or|xor|xnor)\b/.test(text) || ['-','°','r','g'].includes(text) ? 'Ans'+(['r','g'].includes(text)?' ':'') : ''; cursor = entry.length; evaluated = false; roots = null; }
+    if (evaluated) {
+      const continuation = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*(?:n[PC]r|and|or|xor|xnor)\b/.test(text) || ['-','°','r','g'].includes(text);
+      // SHIFT 0 rounds immediately. A following operand can still fill the
+      // original rnd(…) function, while operators use the rounded answer.
+      entry = continuation ? (['r','g'].includes(text) ? 'Ans ' : 'Ans') : roundedAnswer ? 'rnd(' : '';
+      cursor = entry.length; evaluated = false; roots = null;
+    }
+    roundedAnswer = false;
     const next = entry.slice(0,cursor) + text + entry.slice(insertMode ? cursor : Math.min(entry.length,cursor + text.length));
     if (countSteps(next) > 79) throw new Error('79 steps maximum.');
     entry = next; cursor += text.length; label = ''; component = false; complexOverride=null; error = ''; historyIndex = -1;
@@ -193,7 +200,7 @@ export function initHardware(api) {
     if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; api.persist(); }
     else { expression.value = entry; api.markEdited(); }
   }
-  function loadEntry(text) { entry = text; cursor = text.length; evaluated = false; label = ''; error = ''; }
+  function loadEntry(text) { roundedAnswer = false; entry = text; cursor = text.length; evaluated = false; label = ''; error = ''; }
 
   function calculate() {
     if (prompt) { acceptPrompt(); return; }
@@ -517,6 +524,7 @@ export function initHardware(api) {
     if (key==='rcl') { memoryAction=shifted?'sto':'rcl'; return; }
     if (key==='hyp') { hyperbolic=!hyperbolic; if (shifted) shift=true; return; }
     if (key==='equals') {
+      roundedAnswer = false;
       if (shifted && (mode==='CMPLX' || roots)) { if (!evaluated) calculate(); component=!component; return; }
       if (shifted) { percent(); return; }
       calculate(); return;
@@ -575,7 +583,7 @@ export function initHardware(api) {
         pick('angle-suffix',[[['°',()=>write('°')],['r',()=>suffix('r')],['g',()=>suffix('g')]]]); return;
       }
       if (key==='0' && evaluated && !prompt && !roots) {
-        write('rnd(Ans)'); calculate(); return;
+        write('rnd(Ans)'); calculate(); roundedAnswer = true; return;
       }
       if (mode==='CMPLX' && ['add','sub'].includes(key)) {
         if (!evaluated) calculate(); complexOverride=key==='add'?'polar':'rectangular'; component=false; return;
@@ -594,6 +602,7 @@ export function initHardware(api) {
   }
   function setView(value,remember=false) {
     percentageBase=null;
+    roundedAnswer = false;
     const previous=active; active=value; shell.hidden=!value; document.body.classList.toggle('hardware-active',value);
     $('#view-toggle').setAttribute('aria-pressed',String(value)); $('#view-toggle').textContent=value?'Workspace view':'100MS view';
     $('#view-toggle').setAttribute('aria-label',value?'Switch to workspace view':'Switch to 100MS calculator view');

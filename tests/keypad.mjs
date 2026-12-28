@@ -25,6 +25,8 @@ export async function checkKeypad(page) {
       fraction: press('ac 123456789 fraction 123456791 equals'),
       exact: press('fraction'),
       rounded: press('ac mode mode mode mode mode 1 3 10 div 3 equals shift 0 mul 3 equals'),
+      explicitAns: press('ac 10 div 3 equals shift 0 ans rparen mul 3 equals'),
+      explicitValue: press('ac 10 div 3 equals shift 0 1 div 3 rparen mul 3 equals'),
     };
     reset();
     answers.iteration = [press('1 equals lparen ans add 2 div ans rparen div 2 equals'),press('equals'),press('equals')];
@@ -56,7 +58,7 @@ export async function checkKeypad(page) {
   assert.deepEqual(outputs, {
     constant:'2.718281828', radians:'180', grads:'2.827433388',
     statements:['5','20','15'], legacy:['2','3'], dms:'1°24′50″', decimal:'1.413888889',
-    fraction:'0.9999999838', exact:'123456789/123456791', rounded:'9.999',
+    fraction:'0.9999999838', exact:'123456789/123456791', rounded:'9.999', explicitAns:'9.999', explicitValue:'0.999',
     iteration:['1.5','1.416666667','1.414215686'], first:'123', second:'456',
     deleted:'', syntax:'Syntax ERROR', position:2, fixed:'6', afterFraction:4, args:'Arg ERROR',
     full:'Data Full', kept:'5000', old:'50', live:'35',
