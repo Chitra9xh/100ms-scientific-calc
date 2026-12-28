@@ -1,5 +1,6 @@
 /** Check the production artifact under a project path, or verify the deployed HTTPS site. */
 import assert from 'node:assert/strict';
+import { checkKeypad } from './keypad.mjs';
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ let testRelease = '', corruptAsset = false;
 await mkdir(screenshots, { recursive: true });
 
 async function startArtifactServer() {
-  const prefix = '/Calc-test/';
+  const prefix = '/100ms-scientific-calc/';
   const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
   server = http.createServer(async (request, response) => {
     try {
@@ -161,8 +162,9 @@ try {
   await page.locator('[data-mode="scientific"]').click();
   await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isVisible());
   assert.equal((await page.locator('.hw-repo-link').textContent()).trim(), 'Github Repo');
-  assert.equal(await page.locator('.hw-repo-link').getAttribute('href'), 'https://github.com/Chitra9xh/Calc-test');
+  assert.equal(await page.locator('.hw-repo-link').getAttribute('href'), 'https://github.com/Chitra9xh/100ms-scientific-calc');
   assert.equal(await page.locator('.hw-edition, .hw-series, .hw-caption, .site-footer').count(), 0, 'No obsolete labels or footer below the calculator.');
+  await checkKeypad(page);
   for (const key of ['ac','2','add','3','mul','4','equals']) await page.locator(`[data-hw-key="${key}"]`).click();
   assert.equal((await page.locator('#hw-result').textContent()).trim(),'14');
   await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isHidden());

@@ -1,6 +1,16 @@
 import { evaluate, formatNumber, countSteps } from './engine.js';
 import { evaluateFormula, expressionVariables, solveExpression, parseDataRecords, parseDataset, statistics, regression, regressionPredict, normalDistribution, normalizedVariate, convertBase, solvePolynomial, solveLinearSystem } from './advanced.js';
 
+// A keypad function and its opening parenthesis occupy one editable step.
+export function deleteStep(text, cursor) {
+  const at = Math.max(0, Math.min(text.length - 1, cursor));
+  for (const match of text.matchAll(/(?:random|ran3|rand)\(\)|\s+n[PC]r\s+|\s+(?:and|or|xor|xnor)\s+|(?:Not|Neg) |(?:[a-zA-Z]+|10\^)\(|Ans|pi|⁻¹|ⁿ√|\*10\^/g)) {
+    const end = match.index + match[0].length;
+    if (at >= match.index && at < end) return [text.slice(0,match.index) + text.slice(end), match.index];
+  }
+  return [text.slice(0,at) + text.slice(at+1), at];
+}
+
 // A second set of controls for the same calculator, not a second arithmetic engine.
 export function initHardware(api) {
   const $ = selector => document.querySelector(selector);
@@ -10,6 +20,7 @@ export function initHardware(api) {
   const basic = { lparen:'(', rparen:')', comma:',', decimal:'.', mul:'*', div:'/', add:'+', sub:'-', negative:'-', square:'²', cube:'³', reciprocal:'⁻¹', power:'^', sqrt:'sqrt(', log:'log(', ln:'ln(', integral:'integral(', ans:'Ans', exp:'*10^' };
   let active = false, off = false, shift = false, alpha = false, hyperbolic = false, insertMode = false;
   let entry = '', cursor = 0, evaluated = false, menu = null, prompt = null, error = '', label = '';
+  let errorPosition = 0;
   let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null, baseSource = '', complexOverride = null, percentageBase = null;
   const context = () => ({ ...api.options('',true,true), decimalComma:false, complex:mode === 'CMPLX' });
   const baseExpression = source => source.replace(/\bAns\b/g,()=>{
@@ -138,8 +149,10 @@ export function initHardware(api) {
     if (menu || error || prompt) notify(error || menuScreen.textContent || screen.value + ' ' + result);
   }
 
-  function fail(reason) {
-    error = /solve|converg|root near/i.test(reason) ? "Can't Solve" : /limit|steps|too many|nested|depth/i.test(reason) ? 'Stack ERROR' : /syntax|unexpected|expression|parenthes|unknown|empty|enter|invalid|operand/i.test(reason) ? 'Syntax ERROR' : 'Math ERROR';
+  function fail(cause) {
+    const reason = cause.message || String(cause);
+    errorPosition = Math.min(entry.length, cause.position ?? entry.length);
+    error = cause.code === 'DATA_FULL' ? 'Data Full' : cause.code === 'ARG' ? 'Arg ERROR' : /solve|converg|root near/i.test(reason) ? "Can't Solve" : /limit|steps|too many|nested|depth/i.test(reason) ? 'Stack ERROR' : /syntax|unexpected|expression|parenthes|unknown|empty|enter|invalid|operand/i.test(reason) ? 'Syntax ERROR' : 'Math ERROR';
     menu = null; notify(error + '. ' + reason); render();
   }
   function pick(kind,pages,index=0) { menu = {kind,pages,index}; shift = alpha = false; render(); }
@@ -187,7 +200,8 @@ export function initHardware(api) {
     const value = api.calculate(true, amount => { if (!source.includes(':')) percentageBase = amount; });
     if (value === null) throw new Error($('#calc-error').textContent);
     evaluated = true; label = ''; component = false;
-    if (entry.includes('⌟') && !/\d\.\d/.test(entry)) api.action('fraction');
+    if (entry.includes('⌟') && !/\d\.|\.\d/.test(entry)) api.toggleFraction(true);
+    else if (entry.includes('′') && !/[A-Za-z]/.test(entry) && typeof value === 'number' && Math.abs(value) < 1e7) api.action('dms');
   }
 
   function percent() {
@@ -403,7 +417,7 @@ export function initHardware(api) {
   }
 
   function arrow(key,copy) {
-    if (error) { error=''; cursor=key==='left'?0:entry.length; evaluated=false; return; }
+    if (error) { error=''; cursor=errorPosition; evaluated=false; api.markEdited(); return; }
     if (menu) {
       if (menu.kind==='contrast' && ['left','right'].includes(key)) { setting('contrast',Math.max(70,Math.min(140,state.contrast+(key==='right'?5:-5)))); return; }
       if (menu.pages && ['left','right'].includes(key)) menu.index=Math.max(0,Math.min(menu.pages.length-1,menu.index+(key==='right'?1:-1)));
@@ -471,12 +485,19 @@ export function initHardware(api) {
       else { const value=name==='M'?state.memory:state.registers[name]; if (entry && !evaluated) write(numericText(value)); else { loadEntry(name); publish(value); } }
       memoryAction=''; return;
     }
-    if (letter) { if (registers[key]) write(registers[key]); else if (key==='calc') write('='); return; }
+    if (letter) {
+      const symbol = registers[key] ?? ({calc:'=', integral:':', ln:'e'})[key];
+      if (symbol && (mode !== 'BASE' || registers[key])) write(symbol);
+      return;
+    }
     if (key==='del') {
       if (shifted) { insertMode=!insertMode; return; }
-      if (prompt) { prompt.input=prompt.input.slice(0,-1); prompt.fresh=false; return; }
-      if (cursor===entry.length) cursor=Math.max(0,cursor-1);
-      entry=entry.slice(0,cursor)+entry.slice(cursor+1); evaluated=false; label=''; expression.value=entry; api.markEdited(); return;
+      if (prompt) { [prompt.input]=deleteStep(prompt.input,prompt.input.length); prompt.fresh=false; return; }
+      [entry,cursor]=deleteStep(entry,cursor);
+      evaluated=false; label=''; calcRepeat=null;
+      if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; api.persist(); }
+      else { expression.value=entry; api.markEdited(); }
+      return;
     }
     if (key==='calc') { startCalc(shifted); return; }
     if (key==='rcl') { memoryAction=shifted?'sto':'rcl'; return; }
@@ -520,7 +541,7 @@ export function initHardware(api) {
     }
     if (key==='dms') {
       if (evaluated) { api.action('dms'); return; }
-      const tail=entry.split(/[+*/(),]/).at(-1); write(tail.includes('′')?'″':tail.includes('°')?'′':'°'); return;
+      const tail=(prompt ? prompt.input : entry.slice(0,cursor)).split(/[+*/(),:=-]/).at(-1); write(tail.includes('′')?'″':tail.includes('°')?'′':'°'); return;
     }
     if (key==='eng') {
       if (mode==='CMPLX' && !shifted) { write('i'); return; }
@@ -532,11 +553,20 @@ export function initHardware(api) {
       api.setRegister('M',memory); api.clearFlow(); api.refresh(); return;
     }
     if (shifted) {
-      if (key==='ans') { pick('angle-suffix',[[['°',()=>write('°')],['r',()=>write('r')],['g',()=>write('g')]]]); return; }
+      if (key==='ans') {
+        const suffix = unit => {
+          const before = prompt ? prompt.input : entry.slice(0,cursor);
+          write((prompt || !evaluated) && /[a-z]$/i.test(before) ? ' ' + unit : unit);
+        };
+        pick('angle-suffix',[[['°',()=>write('°')],['r',()=>suffix('r')],['g',()=>suffix('g')]]]); return;
+      }
+      if (key==='0' && evaluated && !prompt && !roots) {
+        write('rnd(Ans)'); calculate(); return;
+      }
       if (mode==='CMPLX' && ['add','sub'].includes(key)) {
         if (!evaluated) calculate(); complexOverride=key==='add'?'polar':'rectangular'; component=false; return;
       }
-      const alternates={integral:'diff(',reciprocal:'!',cube:'cbrt(',power:'ⁿ√',log:'10^(',ln:'exp(',negative:'∠',lparen:'arg(',rparen:'abs(',comma:mode==='CMPLX'?'conjg(':['SD','REG'].includes(mode)?';':':',mul:' nPr ',div:' nCr ',add:'Pol(',sub:'Rec(','0':'rnd(',decimal:'random()',exp:'pi'};
+      const alternates={integral:'diff(',reciprocal:'!',cube:'cbrt(',power:'ⁿ√',log:'10^(',ln:'exp(',negative:'∠',lparen:'arg(',rparen:'abs(',comma:mode==='CMPLX'?'conjg(':['SD','REG'].includes(mode)?';':':',mul:' nPr ',div:' nCr ',add:'Pol(',sub:'Rec(','0':'rnd(',decimal:'ran3()',exp:'pi'};
       if (alternates[key]) { write(alternates[key]); return; }
       const prefix=({'1':'f','2':'p','3':'n','4':'μ','5':'m','6':'k','7':'M','8':'G','9':'T'})[key];
       if (prefix && state.engineeringSymbols) { write(prefix); return; }
@@ -591,7 +621,7 @@ export function initHardware(api) {
     api.persist();
   }
   function run(key) {
-    try { press(key); } catch(reason) { fail(reason.message || String(reason)); }
+    try { press(key); } catch(reason) { fail(reason); }
     render();
   }
   shell.addEventListener('click',event=>{
@@ -607,12 +637,12 @@ export function initHardware(api) {
     const key=keys[event.key] || (/^\d$/.test(event.key)?event.key:null);
     if (key) { event.preventDefault(); run(key); }
     else if (event.key.length===1 && /^[a-zA-Z^!%:;]$/.test(event.key) && !menu && !off) {
-      event.preventDefault(); try { write(event.key); render(); } catch(reason) { fail(reason.message); }
+      event.preventDefault(); try { write(event.key); render(); } catch(reason) { fail(reason); }
     }
   });
   screen.addEventListener('paste',event=>{
     if (!active || off || menu) return; event.preventDefault();
-    try { write(event.clipboardData.getData('text/plain').trim()); render(); } catch(reason) { fail(reason.message); }
+    try { write(event.clipboardData.getData('text/plain').trim()); render(); } catch(reason) { fail(reason); }
   });
   setView(state.view ? state.view==='hardware' : matchMedia('(max-width: 640px)').matches);
   return {get active(){return active;},powerOff};

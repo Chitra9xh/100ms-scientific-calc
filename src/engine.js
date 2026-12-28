@@ -32,8 +32,8 @@ function rationalLiteral(text) {
 
 const asRational = value => isRational(value) ? value : typeof value === 'number' && Number.isSafeInteger(value) ? rational(BigInt(value)) : noFraction();
 
-function fail(message) {
-  throw new Error(message);
+function fail(message, position, code) {
+  throw Object.assign(new Error(message), { position, code });
 }
 
 function checked(value, rejectZero = false) {
@@ -179,17 +179,20 @@ function combinatoric(n, r, permutation) {
 const functionNames = new Set([
   'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh',
   'log', 'ln', 'sqrt', 'cbrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'ncr', 'npr', 'root', 'mod',
-  'random', 'rand', 'arg', 'conj', 're', 'im', 'polar', 'fact', 'min', 'max',
+  'random', 'rand', 'ran3', 'arg', 'conj', 're', 'im', 'polar', 'fact', 'min', 'max',
   'rnd', 'dms', 'pol', 'rec', 'percent', 'sum', 'frac', 'conjg',
 ]);
 export const isFunctionName = name => functionNames.has(String(name).toLowerCase());
-const unaryNames = [...functionNames].filter(name => !['ncr', 'npr', 'root', 'mod', 'polar', 'pol', 'rec', 'percent', 'frac', 'min', 'max', 'random', 'rand', 'dms', 'sum'].includes(name)).sort((a, b) => b.length - a.length);
+const unaryNames = [...functionNames].filter(name => !['ncr', 'npr', 'root', 'mod', 'polar', 'pol', 'rec', 'percent', 'frac', 'min', 'max', 'random', 'rand', 'ran3', 'dms', 'sum'].includes(name)).sort((a, b) => b.length - a.length);
 
 function tokenize(input) {
   if (typeof input !== 'string') fail('Enter an expression.');
   if (input.length > MAX_INPUT) fail(`Keep expressions under ${MAX_INPUT} characters.`);
   const tokens = [];
   let position = 0;
+  const emit = (...items) => {
+    for (const item of items) tokens.push({ ...item, position });
+  };
   while (position < input.length) {
     const char = input[position];
     if (/\s/.test(char)) { position++; continue; }
@@ -197,17 +200,17 @@ function tokenize(input) {
     if (/[0-9.]/.test(char)) {
       const mixed = input.slice(position).match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d.])/);
       if (mixed) {
-        tokens.push({ type: 'fraction', whole: mixed[1], numerator: mixed[2], denominator: mixed[3] });
+        emit({ type: 'fraction', whole: mixed[1], numerator: mixed[2], denominator: mixed[3] });
         position += mixed[0].length; continue;
       }
       const dms = input.slice(position).match(/^(\d+(?:\.\d*)?|\.\d+)°\s*(\d+(?:\.\d*)?|\.\d+)[′'](?:\s*(\d+(?:\.\d*)?|\.\d+)[″"])?/);
       if (dms) {
-        tokens.push({ type: 'number', value: sexagesimal(Number(dms[1]), Number(dms[2]), Number(dms[3] || 0)), raw: null, steps: dms[0].replace(/\s/g, '').length - 1 }, { type: 'unit', value: '°' });
+        emit({ type: 'number', value: sexagesimal(Number(dms[1]), Number(dms[2]), Number(dms[3] || 0)), raw: null, steps: dms[0].replace(/\s/g, '').length - 1 }, { type: 'unit', value: '°' });
         position += dms[0].length; continue;
       }
       const number = input.slice(position).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
-      if (!number) fail(`Invalid number at character ${position + 1}.`);
-      tokens.push({ type: 'number', value: checked(Number(number[0])), raw: number[0] });
+      if (!number) fail(`Invalid number at character ${position + 1}.`, position);
+      emit({ type: 'number', value: checked(Number(number[0])), raw: number[0] });
       position += number[0].length;
       continue;
     }
@@ -215,32 +218,32 @@ function tokenize(input) {
       const name = input.slice(position).match(/^[a-zA-Z_][a-zA-Z_0-9]*/)[0];
       const lower = name.toLowerCase();
       const bare = !functionNames.has(lower) && unaryNames.find(fn => lower.startsWith(fn) && /^(?:\d|pi$|e$|[A-FMXY])/.test(name.slice(fn.length)));
-      if (bare) { tokens.push({ type: 'name', value: bare }); position += bare.length; continue; }
+      if (bare) { emit({ type: 'name', value: bare }); position += bare.length; continue; }
       if (/^[A-FMXY]/.test(name) && !functionNames.has(lower) && !['ans', 'pi'].includes(lower)) {
-        tokens.push({ type: 'name', value: char === 'E' ? char : char.toLowerCase(), rawName: char }); position++; continue;
+        emit({ type: 'name', value: char === 'E' ? char : char.toLowerCase(), rawName: char }); position++; continue;
       }
       const unit = ['r', 'g'].includes(name);
-      tokens.push({ type: unit ? 'unit' : lower === 'ncr' || lower === 'npr' ? 'combination' : 'name', value: name === 'E' ? 'E' : lower, rawName: name });
+      emit({ type: unit ? 'unit' : lower === 'ncr' || lower === 'npr' ? 'combination' : 'name', value: name === 'E' ? 'E' : lower, rawName: name });
       position += name.length;
       continue;
     }
-    if (char === 'π') { tokens.push({ type: 'name', value: 'pi' }); position++; continue; }
-    if (input.startsWith('ⁿ√', position)) { tokens.push({ type: 'ⁿ√', value: 'ⁿ√' }); position += 2; continue; }
-    if (char === '√') { tokens.push({ type: 'name', value: 'sqrt' }); position++; continue; }
-    if (char === 'μ' || char === 'µ') { tokens.push({ type: 'name', value: 'μ', rawName: 'μ' }); position++; continue; }
-    if (char === '°') { tokens.push({ type: 'unit', value: char }); position++; continue; }
+    if (char === 'π') { emit({ type: 'name', value: 'pi' }); position++; continue; }
+    if (input.startsWith('ⁿ√', position)) { emit({ type: 'ⁿ√', value: 'ⁿ√' }); position += 2; continue; }
+    if (char === '√') { emit({ type: 'name', value: 'sqrt' }); position++; continue; }
+    if (char === 'μ' || char === 'µ') { emit({ type: 'name', value: 'μ', rawName: 'μ' }); position++; continue; }
+    if (char === '°') { emit({ type: 'unit', value: char }); position++; continue; }
     if (char === '²' || char === '³') {
-      tokens.push({ type: 'postpower', value: char === '²' ? 2 : 3 });
+      emit({ type: 'postpower', value: char === '²' ? 2 : 3 });
       position++; continue;
     }
-    if (input.slice(position, position + 2) === '⁻¹') { tokens.push({ type: 'postpower', value: -1 }); position += 2; continue; }
+    if (input.slice(position, position + 2) === '⁻¹') { emit({ type: 'postpower', value: -1 }); position += 2; continue; }
     const normalized = ({ '×': '*', '÷': '/', '−': '-', '⋅': '*', '·': '*' })[char] || char;
     if ('+-*/^!%(),∠'.includes(normalized)) {
-      tokens.push({ type: normalized, value: normalized }); position++; continue;
+      emit({ type: normalized, value: normalized }); position++; continue;
     }
-    fail(`Unexpected character “${char}” at character ${position + 1}.`);
+    fail(`Unexpected character “${char}” at character ${position + 1}.`, position);
   }
-  tokens.push({ type: 'end', value: '' });
+  emit({ type: 'end', value: '' });
   return tokens;
 }
 
@@ -258,7 +261,7 @@ export function evaluate(expression, options = {}) {
   const peek = () => tokens[cursor];
   const take = () => tokens[cursor++];
   const expect = type => {
-    if (peek().type !== type) fail(type === ')' ? 'A closing parenthesis is missing.' : `Expected “${type}”.`);
+    if (peek().type !== type) fail(type === ')' ? 'A closing parenthesis is missing.' : `Expected “${type}”.`, peek().position);
     return take();
   };
 
@@ -285,10 +288,10 @@ export function evaluate(expression, options = {}) {
     return options.exact ? asRational(value) : value;
   }
 
-  function call(name, args) {
-    const arity = ['random', 'rand'].includes(name) ? 0
+  function call(name, args, position) {
+    const arity = ['random', 'rand', 'ran3'].includes(name) ? 0
       : name === 'dms' ? 3 : ['ncr', 'npr', 'root', 'mod', 'polar', 'pol', 'rec', 'percent', 'frac', 'min', 'max'].includes(name) ? 2 : 1;
-    if (args.length !== arity && !(name === 'log' && args.length === 2)) fail(`${name} expects ${arity} ${arity === 1 ? 'argument' : 'arguments'}.`);
+    if (args.length !== arity && !(name === 'log' && args.length === 2)) fail(`${name} expects ${arity} ${arity === 1 ? 'argument' : 'arguments'}.`, position, 'ARG');
     if (name === 'frac') return divide(args[0], args[1], options.rejectUnderflow);
     if (options.exact) return noFraction();
     const a = args[0], b = args[1];
@@ -356,6 +359,7 @@ export function evaluate(expression, options = {}) {
         return checked(scalar() % divisor);
       }
       case 'min': case 'max': return checked(Math[name](scalar(), real(b, name)));
+      case 'ran3': return Math.floor(Math.random() * 1000) / 1000;
       case 'random': case 'rand': return Math.random();
       case 'arg': return checked(argument(a) / toRadians);
       case 'conjg': case 'conj': return isComplex(a) ? checked({ re: a.re, im: -a.im }) : a;
@@ -411,7 +415,7 @@ export function evaluate(expression, options = {}) {
         const args = [];
         if (peek().type !== ')') {
           do {
-            if (args.length >= 3) fail(`${token.value} has too many arguments.`);
+            if (args.length >= 3) fail(`${token.value} has too many arguments.`, token.position, 'ARG');
             args.push(parse(0));
             if (peek().type !== ',') break;
             take();
@@ -419,12 +423,12 @@ export function evaluate(expression, options = {}) {
         }
         expect(')');
         lastPercent = false;
-        return call(token.value, args);
+        return call(token.value, args, token.position);
       }
       return knownValue(token.value);
     }
     if (token.type === 'end') fail(cursor === 1 ? 'Enter an expression first.' : 'The expression is incomplete.');
-    fail(`Unexpected “${token.value}”.`);
+    fail(`Unexpected “${token.value}”.`, token.position);
   }
 
   function lazyCall(name) {
@@ -441,7 +445,7 @@ export function evaluate(expression, options = {}) {
     expect(',');
     const args = [];
     do {
-      if (args.length >= 3) fail(`${name} has too many arguments.`);
+      if (args.length >= 3) fail(`${name} has too many arguments.`, peek().position, 'ARG');
       args.push(parse(0));
       if (peek().type !== ',') break;
       take();
@@ -539,8 +543,14 @@ export function evaluate(expression, options = {}) {
     return left;
   }
 
-  const result = parse(0);
-  if (peek().type !== 'end') fail(`Unexpected “${peek().value}”. Check operators and parentheses.`);
+  let result;
+  try { result = parse(0); }
+  catch (error) {
+    // Domain failures originate in numeric helpers. Retain the last operand for editing.
+    error.position ??= tokens[Math.max(0, cursor - 1)]?.position;
+    throw error;
+  }
+  if (peek().type !== 'end') fail(`Unexpected “${peek().value}”. Check operators and parentheses.`, peek().position);
   if (options.hardwarePercent) options.onPercent?.(lastPercent?.base ?? null);
   return checked(result);
 }
@@ -705,4 +715,9 @@ export function countSteps(expression) {
       : token.type === 'number' ? token.steps ?? (token.raw || String(token.value)).length
       : token.type === 'fraction' ? token.whole.length + token.numerator.length + token.denominator.length + 2 : 1), 0);
   } catch { return String(expression).replace(/\s/g, '').length; }
+}
+
+
+export function fitsFractionDisplay(text) {
+  return Boolean(text) && text.replace(/^[−-]/, '').length <= 10;
 }

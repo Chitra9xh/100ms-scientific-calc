@@ -1,5 +1,5 @@
 import { initHardware } from './hardware.js';
-import { evaluate, evaluateFraction, formatNumber, formatDMS, toFraction, countSteps } from './engine.js';
+import { evaluate, evaluateFraction, formatNumber, formatDMS, toFraction, countSteps, fitsFractionDisplay } from './engine.js';
 import { parseDataset, parseDataRecords, statistics, regression, regressionPredict, normalDistribution, normalizedVariate, convertBase, solvePolynomial, solveLinearSystem, evaluateFormula, evaluateStatements, expressionVariables, solveExpression } from './advanced.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -212,7 +212,7 @@ function focusExpression(position = expression.value.length) {
 function markEdited(hardwarePercent = document.body.classList.contains('hardware-active')) {
   state.hardwarePercent = hardwarePercent === true;
   fraction = false; dmsDisplay = false; component = false; exactFraction = null; clearFlow();
-  historyIndex = -1;
+  historyIndex = -1; $('#history-restore').hidden = true;
   stepCount();
   clearError();
   displayValue(expression.value ? 'Previous result · press Enter to calculate.' : 'Ready when you are.');
@@ -228,6 +228,7 @@ function insert(text) {
   }
   if (!insertMode && start === end) end = Math.min(expression.value.length, start + text.length);
   if ((text === 'E' || text === 'M' && state.engineeringSymbols) && /[\d.)A-FMXY]$/.test(expression.value.slice(0,start))) text = '*' + text;
+  if ((text === 'r' || text === 'g') && /[a-z]$/i.test(expression.value.slice(0,start))) text = ' ' + text;
   if (state.decimalComma && (text === ',' || text === '.')) text = text === ',' ? ';' : ',';
   const next = expression.value.slice(0, start) + text + expression.value.slice(end);
   if (next.length > 1000) { toast('Keep expressions under 1,000 characters.'); return; }
@@ -252,6 +253,10 @@ function options(text = expression.value, bindX = false, hardwarePercent = false
 }
 function calculate(advance = false, onPercent) {
   if (!expression.value.trim()) { focusExpression(); return state.value; }
+  // Only explicit equals repeats a completed dynamic formula. Display and memory
+  // actions must keep the last sample, and ':' still advances one step at a time.
+  if (advance && state.justEvaluated && !expression.value.includes(':') &&
+      /Ans|(?:ran3|random|rand)\s*\(/i.test(expression.value)) clearFlow();
   if (!calculationError && (state.justEvaluated || !advance && sequence && sequenceIndex > 0)) return state.value;
   try {
     if (!sequence) {
@@ -275,10 +280,17 @@ function calculate(advance = false, onPercent) {
     }
     addHistory({ expression: step.expression, value: cloneValue(step.value), angle: state.angle, mode: state.mode, context: { ...sequence.options, ...(step.context || {}) }, at: new Date().toISOString() });
     persist(); focusExpression(); return step.value;
-  } catch (error) { sequence = null; showError(error); return null; }
+  } catch (error) {
+    sequence = null;
+    showError(error);
+    if (hardware?.active && advance) throw error;
+    if (Number.isInteger(error.position)) focusExpression(error.position);
+    return null;
+  }
 }
 
 function clearExpression() {
+  historyIndex = -1; $('#history-restore').hidden = true;
   expression.value = '';
   state.hardwarePercent = false;
   clearFlow(); exactFraction = null; dmsDisplay = false; component = false; stepCount();
@@ -300,10 +312,11 @@ function deleteCharacter() {
   markEdited();
 }
 
-function toggleFraction() {
+function toggleFraction(automatic = false) {
   if (calculationError) return;
   if (!state.justEvaluated && expression.value.trim() && calculate() === null) return;
   if (typeof state.value !== 'number') { toast('Fraction display is available for real answers.'); return; }
+  if (automatic && !fitsFractionDisplay(exactFraction || toFraction(state.value, 1000000, {mixed:state.fractionFormat === 'mixed'}))) return;
   if (!fraction && !exactFraction && !toFraction(state.value)) { toast('A close fraction is not available within the denominator limit.'); return; }
   fraction = !fraction;
   displayValue(fraction ? (exactFraction ? 'Exact rational result.' : 'Fraction approximation · denominator ≤ 1,000,000.') : 'Decimal display · full precision retained.');
@@ -363,7 +376,7 @@ function action(name) {
   setShift(false);
 }
 
-function recallHistory(index) {
+function recallHistory(index, restoreInputs = false) {
   const entry = state.history[index]; if (!entry) return;
   state.hardwarePercent = entry.context?.hardwarePercent === true;
   setMode(entry.mode); setAngle(entry.angle); clearFlow();
@@ -372,17 +385,19 @@ function recallHistory(index) {
     if (['auto','norm1','norm2','fix','sci','eng'].includes(entry.context.notation)) state.notation = entry.context.notation;
     if (Number.isInteger(entry.context.digits) && entry.context.digits >= 0 && entry.context.digits <= 9) state.digits = entry.context.digits;
     if (Number.isInteger(entry.context.precision) && entry.context.precision >= 1 && entry.context.precision <= 10) state.precision = entry.context.precision;
-    for (const name of registerNames) if (validValue(entry.context.variables?.[name])) setRegister(name, entry.context.variables[name]);
-    if (validValue(entry.context.memory)) state.memory = cloneValue(entry.context.memory);
-    if (validValue(entry.context.ans)) state.ans = cloneValue(entry.context.ans);
+    if (restoreInputs) {
+      for (const name of registerNames) if (validValue(entry.context.variables?.[name])) setRegister(name, entry.context.variables[name]);
+      if (validValue(entry.context.memory)) state.memory = cloneValue(entry.context.memory);
+      if (validValue(entry.context.ans)) state.ans = cloneValue(entry.context.ans);
+    }
   }
   if (entry.mode === 'base') { $('#base-input').value = entry.expression; $('#base-from').value = entry.base || '10'; baseSequence = null; showBase(convertBase(entry.expression,Number($('#base-from').value))); $('#base-input').focus(); }
   else {
     expression.value = entry.expression; state.value = cloneValue(entry.value);
     fraction = false; dmsDisplay = false; component = false; exactFraction = null; clearError();
-    displayValue('Recalled result · Enter recalculates with its saved inputs.'); focusExpression(); stepCount();
+    displayValue(restoreInputs ? 'Saved register values and Ans restored.' : 'Recalled result · Enter uses current memories.'); focusExpression(); stepCount();
   }
-  historyIndex = index; syncSettings(); renderRegisters(); persist();
+  historyIndex = index; $('#history-restore').hidden = !entry.context; syncSettings(); renderRegisters(); persist();
   if (entry.solve) { openCalculationDialog('solve'); $('#solve-variable').value = entry.solve.variable; $('#solve-guess').value = entry.solve.initial; syncSolveTarget(); }
 }
 
@@ -393,6 +408,7 @@ function renderHistory() {
   $('#history-clear').disabled = !state.history.length;
   $('#history-export').disabled = !state.history.length;
   $('#history-copy').disabled = !state.history.length;
+  $('#history-restore').hidden = !state.history[historyIndex]?.context;
   if (!state.history.length) {
     const empty = document.createElement('div');
     empty.className = 'history-empty';
@@ -588,11 +604,12 @@ function powerOff() {
   clearFlow(); persist(); $('#calc-dialog').close(); clearExpression();
   if (!$('#power-dialog').open) $('#power-dialog').showModal();
 }
-function activity() { clearTimeout(idleTimer); if (!$('#power-dialog').open) idleTimer = setTimeout(powerOff,6*60*1000); }
+function activity() { clearTimeout(idleTimer); if (!$('#power-dialog').open) idleTimer = setTimeout(powerOff,10*60*1000); }
 $('#power-off').addEventListener('click', powerOff);
 $('#power-on').addEventListener('click', () => { $('#power-dialog').close(); activity(); focusExpression(); });
 $('#power-dialog').addEventListener('cancel', event => { event.preventDefault(); $('#power-on').click(); });
 for (const event of ['pointerdown','keydown']) document.addEventListener(event,activity,{passive:true});
+$('#history-restore').addEventListener('click', () => recallHistory(historyIndex, true));
 $('#history-copy').addEventListener('click', () => {
   const selected = state.history[Math.max(0,historyIndex)]; if (!selected) return;
   const records = state.history.slice(0,Math.max(0,historyIndex)+1).filter(item => item.mode === selected.mode && (selected.mode === 'base' ? item.base === selected.base : item.angle === selected.angle && !!item.context?.decimalComma === !!selected.context?.decimalComma && !!item.context?.engineeringSymbols === !!selected.context?.engineeringSymbols && !!item.context?.hardwarePercent === !!selected.context?.hardwarePercent)).reverse();
@@ -840,7 +857,7 @@ renderEquationFields();
 persist();
 
 hardware = initHardware({
-  state, expression, options, formatOptions, calculate, action, setMode, setAngle, setRegister,
+  state, expression, options, formatOptions, calculate, action, toggleFraction, setMode, setAngle, setRegister,
   clearExpression, clearFlow, markEdited, displayValue, syncSettings, persist, recallHistory,
   clearStatRegisters, addHistory, showBase,
   refresh() { renderRegisters(); syncSettings(); displayValue(); renderHistory(); persist(); },

@@ -1,0 +1,14 @@
+### [100MS — Website & APK Fixes] 2026-12-28 21:41 IST — Phase 1 / Step 1 — partial
+
+- Approved a single-contributor audit fix and release on the current website and Android app.
+- Issue #33. Branch `issue-33-100ms-parity` from `291275e`.
+- Preserve all existing functions, input and numeric limits, offline support, Android package and signing identity.
+- Use a shared implementation and verify both surfaces. Keep release credentials outside Git.
+
+### [100MS — Website & APK Fixes] 2026-12-28 21:45 IST — Phase 1 / Step 2 — done
+
+- Fixed shared keypad, display, memory and replay behavior. Added regression cases across the website and Android. Prepared Android 1.0.4 (5) and updated repository links.
+- Issue #33.
+- Keep full precision in Workspace, all prior limits, and saved inputs through an explicit restore action.
+- Next steps are PR checks, deployment, signed release and post-merge review.
+- Final check passed locally. All 48 Node tests, shared keypad scenarios in a simulated document, history restore, syntax checks and static build passed. Real-browser and Android emulator coverage runs in CI.

@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request.isForMainFrame() && request.hasGesture() && "https://github.com/Chitra9xh/Calc-test".equals(request.getUrl().toString())) {
+                if (request.isForMainFrame() && request.hasGesture() && "https://github.com/Chitra9xh/100ms-scientific-calc".equals(request.getUrl().toString())) {
                     try { MainActivity.this.startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE)); }
                     catch (ActivityNotFoundException error) { Toast.makeText(MainActivity.this, "No browser is available to open the repository.", Toast.LENGTH_SHORT).show(); }
                     return true;
