@@ -2,6 +2,9 @@
 import { evaluate, isFunctionName } from './engine.js';
 
 const MAX_DATA_POINTS = 5000;
+function dataFull() {
+  throw Object.assign(new RangeError(`Use at most ${MAX_DATA_POINTS} data points, including frequencies.`), { code: 'DATA_FULL' });
+}
 const NUMBER_TOKEN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 function requireFinite(value, label = 'Value') {
@@ -18,7 +21,7 @@ function finiteResult(value, message = 'The result is outside the supported nume
 
 function validateDataset(values, label = 'Dataset') {
   if (!Array.isArray(values) || values.length === 0) throw new Error(`${label} cannot be empty.`);
-  if (values.length > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points.`);
+  if (values.length > MAX_DATA_POINTS) dataFull();
   values.forEach((value) => requireFinite(value, 'Every data point'));
 }
 
@@ -40,14 +43,14 @@ export function parseDataRecords(text) {
   if (trimmed.length > 100000) throw new Error('The dataset text is too long.');
   if (/^,|,$|,\s*,/.test(trimmed)) throw new Error('A data value is missing between separators.');
   const tokens = trimmed.replace(/\s*;\s*/g, ';').split(/[,\s]+/);
-  if (tokens.length > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points.`);
+  if (tokens.length > MAX_DATA_POINTS) dataFull();
   let count = 0;
   return tokens.map((token) => {
     const [value, frequency = '1', extra] = token.split(';');
     if (!NUMBER_TOKEN.test(value) || extra !== undefined) throw new Error(`“${token.slice(0,24)}” is not a valid value;frequency record.`);
     if (!/^\d+$/.test(frequency) || Number(frequency) < 1) throw new Error('Frequency must be a positive whole number.');
     count += Number(frequency);
-    if (count > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points, including frequencies.`);
+    if (count > MAX_DATA_POINTS) dataFull();
     return { value: requireFinite(Number(value), 'Every data point'), frequency: Number(frequency) };
   });
 }
@@ -565,7 +568,7 @@ function splitFormula(source, separator) {
   let depth = 0, start = 0;
   for (let i = 0; i < source.length; i++) {
     if (source[i] === '(') depth++;
-    if (source[i] === ')' && --depth < 0) throw new Error('Unexpected closing parenthesis.');
+    if (source[i] === ')' && --depth < 0) throw Object.assign(new Error('Unexpected closing parenthesis.'), { position: i });
     if (source[i] === separator && depth === 0) { parts.push(source.slice(start, i).trim()); start = i + 1; }
   }
   if (depth) throw new Error('A closing parenthesis is missing.');
@@ -625,7 +628,7 @@ function formulaEvaluator(options) {
     const calculus = (kind, body, args, scoped) => {
       const count = kind === 'diff' ? 1 : 2;
       if (scoped.complex) throw new Error('Calculus requires Scientific mode.');
-      if (args.length < count || args.length > count + 1) throw new Error(`${kind} expects ${count + 1} or ${count + 2} arguments including the expression.`);
+      if (args.length < count || args.length > count + 1) throw Object.assign(new Error(`${kind} expects ${count + 1} or ${count + 2} arguments including the expression.`), { code: 'ARG' });
       const fn = x => run(body, { ...scoped, complex: false, onCoordinates: undefined, variables: { ...scoped.variables, x, X: x } });
       return kind === 'diff' ? derivative(fn, ...args) : integrate(fn, ...args);
     };
@@ -650,18 +653,29 @@ export function evaluateStatements(source, options = {}) {
   let ans = options.ans ?? 0, memory = options.memory ?? variables.M ?? 0;
   variables.M = memory;
   const run = formulaEvaluator(options);
-  const steps = splitFormula(formulaText(source), ':').map(statement => {
+  const formula = formulaText(source);
+  let offset = 0;
+  const steps = splitFormula(formula, ':').map(statement => {
+    const start = formula.indexOf(statement, offset);
+    offset = start + statement.length;
     const parts = splitFormula(statement, '=');
     const assignment = parts.length === 2 && registerName(parts[0]);
     if (parts.length > 1 && !assignment) throw new Error('Assign one register with A=expression, or use SOLVE for an equation.');
     const context = { variables: { ...variables }, ans, memory };
     let coordinates = null;
-    const value = run(parts.at(-1), { ...options, variables, ans, memory,
-      onCoordinates: (kind, first, second) => {
-        variables.E = first; variables.F = second;
-        coordinates = { kind, first, second };
-      },
-    });
+    const body = parts.at(-1);
+    let value;
+    try {
+      value = run(body, { ...options, variables, ans, memory,
+        onCoordinates: (kind, first, second) => {
+          variables.E = first; variables.F = second;
+          coordinates = { kind, first, second };
+        },
+      });
+    } catch (error) {
+      if (Number.isInteger(error.position)) error.position += start + statement.lastIndexOf(body);
+      throw error;
+    }
     if (assignment) variables[assignment] = value;
     memory = variables.M;
     ans = value;

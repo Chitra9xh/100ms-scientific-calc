@@ -1,6 +1,6 @@
 # 100MS Scientific Calculator
 
-[![Download Android app](android/download.svg)](https://github.com/Chitra9xh/Calc-test/releases/latest/download/100MS.apk) [![Open website](android/website.svg)](https://chitra9xh.github.io/Calc-test/)
+[![Download Android app](android/download.svg)](https://github.com/Chitra9xh/100ms-scientific-calc/releases/latest/download/100MS.apk) [![Open website](android/website.svg)](https://chitra9xh.github.io/100ms-scientific-calc/)
 
 Android 8.0+ with an updated Android System WebView. Download the APK, open it, and follow Android's installation prompt. The calculator works offline from its first launch. New APK releases must use the same signing key and a higher version code so they can update the installed app.
 
@@ -8,7 +8,7 @@ The Android app fits the 100MS display and keys together in portrait when touch 
 
 Calculator state is saved locally and restored when the app reopens. Android WebView writes storage asynchronously, so a crash or immediate force-stop can lose the most recent changes.
 
-[Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
+[Deployment status](https://github.com/Chitra9xh/100ms-scientific-calc/actions)
 
 An independent scientific calculator inspired by the fx-100MS, with a physical-style 100MS view, an editable workspace, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product. Battery, case, dimensions, and warranty specifications do not apply to the website.
 
@@ -36,7 +36,7 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 | --- | --- |
 | MODE | Press repeatedly for COMP/CMPLX; SD/REG/BASE; EQN; Deg/Rad/Gra; Fix/Sci/Norm; display/contrast. Select the displayed number; Replay Left/Right changes menu pages. |
 | SHIFT → MODE (CLR) | Select Mcl (Scl in statistics), Mode, or All; press `=` to confirm or AC to cancel. |
-| ALPHA → key | `(−)`→A, `°′″`→B, `hyp`→C, `sin`→D, `cos`→E, `tan`→F, `)`→X, `,`→Y, `M+`→M. ALPHA → CALC inserts an equation's `=`. |
+| ALPHA → key | `(−)`→A, `°′″`→B, `hyp`→C, `sin`→D, `cos`→E, `tan`→F, `)`→X, `,`→Y, `M+`→M. ALPHA → CALC inserts an equation's `=`. ALPHA → ln enters Euler’s constant. ALPHA → ∫dx separates statements. SHIFT → comma remains a shortcut in COMP. |
 | SHIFT → `=` in COMP | Evaluate a physical percentage immediately: `1500 × 12 SHIFT =` gives `180`; `660 ÷ 880 SHIFT =` gives `75`. After `2500 × 15 SHIFT =`, press `+` for `2875` or `−` for `2125`. |
 | nCr / nPr | Enter `n`, then SHIFT → `÷` for nCr or SHIFT → `×` for nPr, then `r`, then `=`. For example, `5 SHIFT ÷ 2 =` gives `10`; `5 SHIFT × 2 =` gives `20`. After a result, these keys use Ans as `n`. |
 | CALC | Enter a formula, press CALC, and enter each prompted value followed by `=`. Press CALC again to substitute another set of values. |
@@ -44,6 +44,10 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 | SD / REG | MODE twice, then `1` for SD or `2` for REG. Enter an observation (or `x,y` pair), then M+ (DT) to save it; SHIFT → comma enters a frequency separator. SHIFT → `1` opens S-SUM, SHIFT → `2` opens S-VAR and regression results, and SHIFT → `3` opens DISTR in SD. Select a statistic, then `=` to evaluate it. |
 | EQN | MODE three times, then `1`. Choose `2`/`3` unknowns, or Replay Right to Degree and choose `2`/`3` for a polynomial. Enter each coefficient followed by `=`; further `=` presses cycle the solutions. |
 | CMPLX | MODE, then `2`. ENG enters `i`; SHIFT → `=` alternates real/imaginary components, or radius/angle when polar display is selected. |
+
+In 100MS view, `SHIFT → .` generates a Ran# value in increments of 0.001 from 0 to 0.999. Press `=` again for a fresh draw or another iteration of an Ans formula. Workspace retains full precision for `random()`. After a result, `SHIFT → 0` rounds Ans immediately. In an expression it opens `rnd(`.
+
+Use `π → SHIFT → Ans → 2 → =` in DEG to convert π radians to 180°. DMS arithmetic shows sexagesimal results. The DMS key toggles decimal display. Fractions longer than ten positions initially display as decimals. You can still request the full fraction. DEL removes a keypad function in one step. After an input error, use either horizontal arrow to edit at the error. An invalid argument count gives **Arg ERROR** and exceeding 5,000 observations gives **Data Full**.
 
 This is a functional browser recreation of the face and key menus using the existing calculation engine, not a ROM emulator or a digital twin of the hardware. Firmware-level numerical bit patterns and undocumented register overwrites are not reproduced; the numerical limits below still apply. The workspace retains the full forms, data editor, and history controls described in the following sections.
 
@@ -100,7 +104,7 @@ For **CALC**, enter a formula such as `A*X+B`, click CALC, fill the prompted var
 
 For **SOLVE**, enter `X^2=2` using the Equation = button (or paste it), click SOLVE, choose X and an initial guess of `1`, then submit. The result is approximately `1.41421356237`, with a residual and iteration count. An expression without `=` is treated as equal to zero. SOLVE finds one real root near the guess, not every root; a different guess may find another root or fail. It excludes calculus, Pol/Rec, and colon statements. Classic Complex mode restricts user inputs to A/B/C/M; coordinate conversions explicitly overwrite E/F. Entering regression or changing its model clears A–F/X/Y.
 
-**CLR Scl** clears statistical data; **CLR Mode** resets setup; **CLR All** clears the workspace and memories. **OFF/ON** retains numeric memories, Ans, and settings. Automatic OFF follows six minutes without a key press or pointer click.
+**CLR Scl** clears statistical data; **CLR Mode** resets setup; **CLR All** clears the workspace and memories. **OFF/ON** retains numeric memories, Ans, and settings. Automatic OFF follows ten minutes without a key press or pointer click.
 
 ## Statistics, equations, BASE-N, and calculus
 
@@ -149,13 +153,13 @@ Functions must be finite, real, and sufficiently smooth near the point or across
 - The expression field allows 1,000 characters; the shared parser additionally bounds input to 4,096 characters, 768 tokens, and 96 nesting levels. Factorials accept integers 0–170; combinatoric work is bounded. DMS display supports magnitudes below ten million degrees.
 - Nested summations share **10,000 iterations**. Formula/calculus evaluation shares a **50,000-work-unit budget** and allows eight nested calculus levels; automatic integration also limits sampling/subdivision. SOLVE allows 80 Newton iterations with bounded damping trials.
 - **Classic limits** enables a 79-step website key model, a warning at 73, a compact formula viewport, and a 10-significant-digit normal display. Its replay buffer budgets approximately 150 modeled steps, including per-entry overhead. These counts model website tokens, not undocumented firmware bytes; FIX/SCI retain their explicit settings.
-- History keeps up to **50 COMP, CMPLX, and BASE entries** outside Classic limits. Recall restores saved inputs/settings; SOLVE entries reopen SOLVE. Replay Copy joins the selected and newer same-mode entries with colons, using the recalled context. Other tool panels do not add history.
+- History keeps up to **50 COMP, CMPLX, and BASE entries** outside Classic limits. Recall shows the saved expression, result and display settings. It keeps current registers and Ans. Select **Restore inputs** in Workspace to explicitly reload the saved values. SOLVE entries reopen SOLVE. Replay Copy joins the selected and newer same-mode entries with colons, using the recalled context. Other tool panels do not add history.
 
 `localStorage` retains the chosen view, history, memories, Ans, settings, and the current expression/result on this browser. Data is not synchronized between devices. No calculation backend, account requirement, or analytics is added by this project. When storage is blocked, calculations remain available for the session. Use history's bin/Export controls or CLR All to manage saved data.
 
 ## Install the web app
 
-Open [100MS](https://chitra9xh.github.io/Calc-test/) online and choose **Install app** in the header. The help panel shows **Offline ready** once the app files have finished saving. You can then reopen the calculator and use both views without a connection; calculation history, memories, and preferences keep using the existing local storage.
+Open [100MS](https://chitra9xh.github.io/100ms-scientific-calc/) online and choose **Install app** in the header. The help panel shows **Offline ready** once the app files have finished saving. You can then reopen the calculator and use both views without a connection; calculation history, memories, and preferences keep using the existing local storage.
 
 - **Android / desktop Chrome or Edge:** use **Install 100MS** when offered, or the browser's Install app menu.
 - **iPhone / iPad:** in Safari choose **Share → Add to Home Screen**, enable **Open as Web App** if shown, then **Add**.
@@ -170,8 +174,8 @@ The source development server stays network-only so edits remain visible. Offlin
 Use **Node.js 22+** and npm. The application, local server, numerical tests, and build have no third-party runtime dependencies.
 
 ```sh
-git clone https://github.com/Chitra9xh/Calc-test.git
-cd Calc-test
+git clone https://github.com/Chitra9xh/100ms-scientific-calc.git
+cd 100ms-scientific-calc
 npm start
 ```
 
@@ -182,7 +186,7 @@ npm test
 npm run build
 ```
 
-The current suite has **43 numerical/parser groups, one offline-build regression, and 19 browser check groups**, plus built/live hosting checks covering app installability metadata, offline launch/reload, saved memory, and safe service-worker updates. Browser checks use the pinned Playwright test dependency:
+The current suite has **47 numerical/parser groups, one offline-build regression, and 21 browser check groups**, plus built/live hosting checks covering app installability metadata, offline launch/reload, saved memory, and safe service-worker updates. Browser checks use the pinned Playwright test dependency:
 
 ```sh
 npm ci
@@ -190,10 +194,10 @@ npx playwright install chromium
 npm run test:browser
 npm run build
 npm run test:hosting
-TEST_SITE_URL=https://chitra9xh.github.io/Calc-test/ npm run test:live
+TEST_SITE_URL=https://chitra9xh.github.io/100ms-scientific-calc/ npm run test:live
 ```
 
-On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. To use an existing compatible browser, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser`. The browser runner manages its server on port 4175 and writes screenshots to `test-results/`. Hosting checks serve `dist/` under `/Calc-test/`, or verify the specified published HTTPS URL.
+On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. To use an existing compatible browser, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser`. The browser runner manages its server on port 4175 and writes screenshots to `test-results/`. Hosting checks serve `dist/` under `/100ms-scientific-calc/`, or verify the specified published HTTPS URL.
 
 The build copies the interface, manifest, icons, and `src/` into **`dist/`**, suitable for any static host without Node or production npm packages. Relative asset URLs support subdirectory hosting. The build generates `sw.js` from the same content hashes recorded in `deployment.json`; the worker uses them to verify its offline files, and live checks verify the deployed commit and asset hashes.
 

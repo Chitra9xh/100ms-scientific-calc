@@ -1,5 +1,6 @@
 /** Real Android WebView smoke check. Run against the CI test APK on an awake adb emulator. */
 import assert from 'node:assert/strict';
+import { checkKeypad } from './keypad.mjs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { _android as android } from 'playwright';
@@ -48,7 +49,7 @@ try {
     const repo = link.getBoundingClientRect();
     return document.querySelector('.hw-maker').textContent.trim() === 'Chitra9xh' &&
       link.textContent.trim() === 'Github Repo' &&
-      link.getAttribute('href') === 'https://github.com/Chitra9xh/Calc-test' &&
+      link.getAttribute('href') === 'https://github.com/Chitra9xh/100ms-scientific-calc' &&
       maker.top >= brand.bottom && repo.top >= model.bottom &&
       maker.left >= shell.left && maker.right <= shell.right &&
       repo.left >= shell.left && repo.right <= shell.right &&
@@ -77,6 +78,7 @@ try {
   console.log('Android layout', JSON.stringify(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, userAgent: navigator.userAgent, transform: document.querySelector('.hardware-shell').style.transform, key: document.querySelector('[data-hw-key="5"]').getBoundingClientRect().toJSON() }))));
   await device.screenshot({ path: fileURLToPath(new URL('android-initial.png', output)) });
   await page.waitForFunction(faceFits);
+  await checkKeypad(page);
   await keys('5', 'shift', 'div', '2', 'equals'); assert.equal(await result(), '10');
   await keys('ac', '5', 'shift', 'mul', '2', 'equals'); assert.equal(await result(), '20');
   await keys('ac', '7', 'mul', '8', 'equals'); assert.equal(await result(), '56');
@@ -110,7 +112,7 @@ try {
   await page.locator('#view-toggle').click();
   await page.waitForFunction(faceFits);
   const previousResult = await result();
-  const repository = 'https://github.com/Chitra9xh/Calc-test';
+  const repository = 'https://github.com/Chitra9xh/100ms-scientific-calc';
   const browser = (await device.shell('cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d ' + repository)).toString().trim().split('\n').at(-1);
   assert.match(browser, /^[\w.]+\/[\w.$]+$/);
   const browserPackage = browser.split('/')[0];

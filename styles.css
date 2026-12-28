@@ -180,7 +180,7 @@ kbd { display: inline-block; font: 8px/1.5 inherit; padding: 1px 5px; border: 1p
 .history-expression { display: block; font: 11px/1.5 'SFMono-Regular', Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
 .history-value { display: block; font: 16px/1.5 'SFMono-Regular', Consolas, monospace; overflow-wrap: anywhere; margin-top: 3px; }
 .history-meta { font-size: 7px; letter-spacing: 1px; color: var(--faint); display: block; margin-top: 4px; }
-.history-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 18px; border-top: 1px solid var(--line); background: var(--paper); font-size: 8px; color: var(--muted); }
+.history-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 18px; border-top: 1px solid var(--line); background: var(--paper); font-size: 8px; color: var(--muted); }
 .history-footer > span { display: flex; align-items: center; gap: 5px; }
 .privacy-dot { width: 4px; height: 4px; background: #8fa879; border-radius: 50%; }
 .history-footer .text-button { font-size: 9px; }
@@ -412,7 +412,7 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
 .hardware-active main > .intro, .hardware-active main > .mode-tabs, .hardware-active main > .workspace-grid { display: none; }
 #hardware-view { padding: 22px 0 0; }
 .hardware-shell {
-  --hw-gold: #d6d18c; --hw-red: #f5c1cc; --hw-green: #c1d3af; --hw-blue: #bdcbea;
+  --hw-gold: #d6d18c; --hw-red: #f5c1cc; --hw-green: #c1d3af; --hw-blue: #9ed8ff; --hw-purple: #e2baff;
   position: relative; isolation: isolate; width: min(440px, 100%); margin: 0 auto;
   padding: clamp(20px, 6vw, 34px) clamp(18px, 6vw, 32px) clamp(26px, 7vw, 38px);
   border: 2px solid #262824; border-radius: 46px 46px 42px 42px; color: #eeeae1; color-scheme: light;
@@ -461,7 +461,8 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
 .hw-legend-wide { justify-content: space-between; font-size: clamp(7px, 2.05vw, 10px); gap: 0; letter-spacing: -.45px; }
 .hw-alpha { color: var(--hw-red); }
 .hw-base { color: var(--hw-green); }
-.hw-complex { color: var(--hw-blue); }
+.hw-below.hw-complex, .hw-complex { color: var(--hw-purple); }
+.hw-below.hw-stat, .hw-stat { color: var(--hw-blue); }
 .hw-shift { color: var(--hw-gold); }
 .hw-white { color: #eeeae1; }
 .hw-legend.hw-alpha { justify-content: flex-end; }

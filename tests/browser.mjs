@@ -1,5 +1,6 @@
 /** End-to-end checks against the real UI. Run: npm run test:browser. */
 import assert from 'node:assert/strict';
+import { checkKeypad } from './keypad.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -462,7 +463,7 @@ try {
   assert.equal((await phonePage.locator('.hw-maker').textContent()).trim(), 'Chitra9xh');
   const repoLink = phonePage.locator('.hw-repo-link');
   assert.equal((await repoLink.textContent()).trim(), 'Github Repo');
-  assert.equal(await repoLink.getAttribute('href'), 'https://github.com/Chitra9xh/Calc-test');
+  assert.equal(await repoLink.getAttribute('href'), 'https://github.com/Chitra9xh/100ms-scientific-calc');
   assert.equal(await phonePage.locator('.site-footer, .hw-caption, .hw-series, .hw-edition').count(), 0, 'No obsolete credits or footer below the calculator.');
   assert.equal(await repoLink.evaluate(el => getComputedStyle(el).touchAction), 'manipulation');
   assert.ok(await repoLink.evaluate(el => {
@@ -501,6 +502,17 @@ try {
   assert.ok(await phonePage.locator('#hardware-view').isHidden(), 'Phone workspace preference survives reload.');
   await phonePage.locator('#view-toggle').click(); await phonePage.reload({waitUntil:'networkidle'});
   assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'Phone hardware preference survives reload.');
+  await checkKeypad(phonePage);
+  await hardwareKeys(phonePage, '2','5','shift','rcl','negative','ac','2','mul','alpha','negative','equals','ac','3','5','shift','rcl','negative');
+  await phonePage.locator('#view-toggle').click();
+  await phonePage.locator('#history-list .history-item').filter({hasText:'2*A'}).first().click();
+  const saved = () => phonePage.evaluate(() => JSON.parse(localStorage.getItem('100ms-workspace-v1')));
+  assert.equal((await saved()).registers.A,35);
+  assert.equal((await saved()).ans,35);
+  await phonePage.locator('#history-restore').click();
+  assert.equal((await saved()).registers.A,25);
+  assert.equal((await saved()).ans,25);
+  check('Keypad shortcuts, live replay, explicit restore, error positions and capacity handling');
   await phone.close(); check('Phone default, saved view preference, 320px layout, and keyboard key activation');
 
   // Storage failure must not make the scientific keypad unavailable.
